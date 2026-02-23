@@ -1,0 +1,25 @@
+{
+  "name": "ak-trans-collection-memo",
+  "version": "1.0.0",
+  "description": "Digital collection memo generator for A. K. Trans - Fleet Owners & Transport Contractor",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx serve .",
+    "test": "echo \"No tests configured\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YOUR_USERNAME/ak-trans-memo.git"
+  },
+  "keywords": [
+    "collection-memo",
+    "transport",
+    "invoice",
+    "pdf-generator",
+    "static-site"
+  ],
+  "author": "A. K. Trans",
+  "license": "MIT",
+  "dependencies": {},
+  "devDependencies": {}
+}
