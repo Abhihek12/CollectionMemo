@@ -381,92 +381,128 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- Download / Capture ----
 
-  // Forces memo to render at A4 width for consistent download output
+  // Forces memo to render at A4 desktop layout for consistent download output
+  // regardless of the device viewport width.
   async function captureMemo() {
     const memo = document.getElementById('memo-preview');
 
-    // Save existing inline styles
-    const prevWidth     = memo.style.width;
-    const prevMaxWidth  = memo.style.maxWidth;
-    const prevMinHeight = memo.style.minHeight;
-    const prevBoxShadow = memo.style.boxShadow;
+    // Build a list of {element, desktopStyles} pairs.
+    // We apply these as inline styles (highest CSS specificity — beats any media query)
+    // then restore the originals after capture.
+    const overrides = [
+      {
+        el: memo,
+        styles: {
+          width: '794px', maxWidth: '794px', minHeight: 'unset',
+          boxShadow: 'none', padding: '24px 28px', borderRadius: '4px',
+        },
+      },
+      {
+        el: memo.querySelector('.memo-top'),
+        styles: {
+          display: 'flex', flexDirection: 'row', justifyContent: 'flex-end',
+          alignItems: 'flex-start', position: 'relative',
+          marginBottom: '8px', minHeight: '32px', gap: '0',
+        },
+      },
+      {
+        el: memo.querySelector('.memo-title'),
+        styles: {
+          position: 'absolute', left: '0', right: '0', top: '0',
+          textAlign: 'center', fontSize: '0.9rem', width: 'auto',
+          pointerEvents: 'none',
+        },
+      },
+      {
+        el: memo.querySelector('.memo-contact'),
+        styles: { fontSize: '0.7rem', textAlign: 'right', lineHeight: '1.5' },
+      },
+      {
+        el: memo.querySelector('.memo-brand'),
+        styles: {
+          display: 'grid', gridTemplateColumns: '48px 1fr 48px',
+          gap: '0 12px', margin: '6px 0 8px',
+        },
+      },
+      {
+        el: memo.querySelector('.memo-logo'),
+        styles: { width: '48px', height: '48px' },
+      },
+      {
+        el: memo.querySelector('.memo-logo svg'),
+        styles: { width: '36px', height: '36px' },
+      },
+      {
+        el: memo.querySelector('.memo-company-name'),
+        styles: { fontSize: '2rem' },
+      },
+      {
+        el: memo.querySelector('.memo-tagline'),
+        styles: { fontSize: '0.75rem', margin: '4px 0 8px', textAlign: 'center' },
+      },
+      {
+        el: memo.querySelector('.memo-address'),
+        styles: { fontSize: '0.68rem', padding: '8px 0', marginBottom: '12px', lineHeight: '1.5' },
+      },
+      // Every two-column grid → force two columns
+      ...Array.from(memo.querySelectorAll('.memo-two-col')).map(el => ({
+        el,
+        styles: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 1rem', marginBottom: '8px' },
+      })),
+      // Every field row → desktop font + spacing
+      ...Array.from(memo.querySelectorAll('.memo-field-row')).map(el => ({
+        el,
+        styles: { fontSize: '0.78rem', marginBottom: '8px', gap: '6px', display: 'flex', alignItems: 'baseline' },
+      })),
+      // Every field line → desktop font + sizing
+      ...Array.from(memo.querySelectorAll('.memo-field-line')).map(el => ({
+        el,
+        styles: { fontSize: '0.78rem', minHeight: '16px', padding: '0 4px' },
+      })),
+      {
+        el: memo.querySelector('.memo-dear'),
+        styles: { fontSize: '0.78rem', marginBottom: '6px' },
+      },
+      {
+        el: memo.querySelector('.memo-para'),
+        styles: { fontSize: '0.78rem', marginBottom: '8px' },
+      },
+      ...Array.from(memo.querySelectorAll('.memo-notice')).map(el => ({
+        el,
+        styles: { fontSize: '0.68rem', lineHeight: '1.5', marginBottom: '8px' },
+      })),
+      {
+        el: memo.querySelector('.memo-footer-grid'),
+        styles: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 1rem', marginTop: '8px' },
+      },
+      {
+        el: memo.querySelector('.memo-bank-info'),
+        styles: { fontSize: '0.68rem', lineHeight: '1.7' },
+      },
+      {
+        el: memo.querySelector('.memo-sign'),
+        styles: {
+          display: 'flex', flexDirection: 'column', alignItems: 'flex-end',
+          textAlign: 'right', fontSize: '0.75rem', paddingTop: '8px', gap: '30px',
+        },
+      },
+      {
+        el: memo.querySelector('.memo-sign-for'),
+        styles: { fontSize: '0.85rem' },
+      },
+    ].filter(item => item.el != null);
 
-    // Override all responsive/mobile CSS so the captured output always
-    // matches the desktop template design regardless of viewport width.
-    const captureStyle = document.createElement('style');
-    captureStyle.id = 'memo-capture-override';
-    captureStyle.textContent = `
-      #memo-preview {
-        padding: 24px 28px !important;
-        border-radius: 4px !important;
-      }
-      #memo-preview .memo-top {
-        flex-direction: row !important;
-        justify-content: flex-end !important;
-        align-items: flex-start !important;
-        margin-bottom: 8px !important;
-        min-height: 32px !important;
-        gap: 0 !important;
-      }
-      #memo-preview .memo-title {
-        position: absolute !important;
-        font-size: 0.9rem !important;
-        text-align: center !important;
-        left: 0 !important; right: 0 !important; top: 0 !important;
-        width: auto !important;
-      }
-      #memo-preview .memo-contact {
-        font-size: 0.7rem !important;
-        text-align: right !important;
-        line-height: 1.5 !important;
-      }
-      #memo-preview .memo-brand {
-        grid-template-columns: 48px 1fr 48px !important;
-        gap: 0 12px !important;
-        margin: 6px 0 8px !important;
-      }
-      #memo-preview .memo-logo { width: 48px !important; height: 48px !important; }
-      #memo-preview .memo-logo svg { width: auto !important; height: auto !important; }
-      #memo-preview .memo-company-name { font-size: 2rem !important; }
-      #memo-preview .memo-tagline { font-size: 0.75rem !important; margin: 4px 0 8px !important; }
-      #memo-preview .memo-address {
-        font-size: 0.68rem !important; padding: 8px 0 !important;
-        margin-bottom: 12px !important; line-height: 1.5 !important;
-      }
-      #memo-preview .memo-field-row {
-        font-size: 0.78rem !important; margin-bottom: 8px !important; gap: 6px !important;
-      }
-      #memo-preview .memo-field-line {
-        font-size: 0.78rem !important; min-height: 16px !important; padding: 0 4px !important;
-      }
-      #memo-preview .memo-two-col {
-        grid-template-columns: 1fr 1fr !important;
-        gap: 0 1rem !important; margin-bottom: 8px !important;
-      }
-      #memo-preview .memo-dear { font-size: 0.78rem !important; margin-bottom: 6px !important; }
-      #memo-preview .memo-para { font-size: 0.78rem !important; margin-bottom: 8px !important; }
-      #memo-preview .memo-notice {
-        font-size: 0.68rem !important; line-height: 1.5 !important; margin-bottom: 8px !important;
-      }
-      #memo-preview .memo-footer-grid {
-        grid-template-columns: 1fr 1fr !important;
-        gap: 0 1rem !important; margin-top: 8px !important;
-      }
-      #memo-preview .memo-bank-info { font-size: 0.68rem !important; line-height: 1.7 !important; }
-      #memo-preview .memo-sign {
-        font-size: 0.75rem !important; padding-top: 8px !important; gap: 30px !important;
-      }
-      #memo-preview .memo-sign-for { font-size: 0.85rem !important; }
-    `;
-    document.head.appendChild(captureStyle);
+    // Save old inline values and stamp desktop values directly on elements
+    const saved = overrides.map(({ el, styles }) => {
+      const prev = {};
+      Object.keys(styles).forEach(prop => {
+        prev[prop] = el.style[prop];
+        el.style[prop] = styles[prop];
+      });
+      return { el, prev };
+    });
 
-    // Force A4 width; no minHeight so there is no blank white space at the bottom.
-    memo.style.width     = '794px';
-    memo.style.maxWidth  = '794px';
-    memo.style.minHeight = 'unset';
-    memo.style.boxShadow = 'none';
-
-    // Two frames for reflow
+    // Two frames for the browser to reflow with the new inline styles
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
     try {
@@ -477,11 +513,12 @@ document.addEventListener('DOMContentLoaded', () => {
         logging: false,
       });
     } finally {
-      memo.style.width     = prevWidth;
-      memo.style.maxWidth  = prevMaxWidth;
-      memo.style.minHeight = prevMinHeight;
-      memo.style.boxShadow = prevBoxShadow;
-      document.head.removeChild(captureStyle);
+      // Restore every element's original inline style
+      saved.forEach(({ el, prev }) => {
+        Object.keys(prev).forEach(prop => {
+          el.style[prop] = prev[prop];
+        });
+      });
     }
   }
 
