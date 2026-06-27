@@ -1,156 +1,515 @@
-// ===== A. K. TRANS — COLLECTION MEMO APP =====
+// ===== COLLECTION MEMO APP =====
 
 document.addEventListener('DOMContentLoaded', () => {
 
-  // --- Form fields mapped to preview elements ---
-  const fieldMap = {
-    f_date:        'p_date',
-    f_ms:          'p_ms',
-    f_att:         'p_att',
-    f_vehicle:     'p_vehicle',
-    f_dest:        'p_dest',
-    f_from:        'p_from',
-    f_to:          'p_to',
-    f_weight:      'p_weight',
-    f_rate:        'p_rate',
-    f_freight:     'p_freight',
-    f_advance:     'p_advance',
-    f_balance:     'p_balance',
-    f_payable:     'p_payable',
-    f_extra:       'p_extra',
+  const LS_COMPANY = 'memoApp_company';
+  const LS_FORM    = 'memoApp_formData';
+
+  const DEFAULT_COMPANY = {
+    name:      'A. K. TRANS',
+    tagline:   'FLEET OWNERS & TRANSPORT CONTRACTOR',
+    address:   'B-316, Regency Park, Plot No. 2, Sector 5, Kharghar Navi Mumbai - 410210.',
+    email:     'asvs1212@gmail.com',
+    phone1:    '9819162856',
+    phone2:    '9082024378',
+    pan:       'BKKPS8139R',
+    bank:      'Punjab & Sind Bank',
+    branch:    'Masjid Bunder',
+    acNo:      '04741100010232',
+    ifsc:      'PSIB0000474',
+    logoText:  'AKT',
+    logoImage: null,
   };
 
-  // Set today's date as default
-  const today = new Date();
-  const yyyy = today.getFullYear();
-  const mm   = String(today.getMonth() + 1).padStart(2, '0');
-  const dd   = String(today.getDate()).padStart(2, '0');
-  document.getElementById('f_date').value = `${yyyy}-${mm}-${dd}`;
-  document.getElementById('p_date').textContent = `${dd}/${mm}/${yyyy}`;
+  // Temp state for logo image during modal session
+  let tempLogoImage = undefined; // undefined = not touched, null = removed, string = data URL
 
-  // --- Format date for display ---
+  // ---- Utility ----
+
+  function getInitials(name) {
+    return (name || '')
+      .split(/[\s.&,\/\\]+/)
+      .filter(w => /[a-zA-Z]/.test(w))
+      .map(w => w[0].toUpperCase())
+      .slice(0, 3)
+      .join('');
+  }
+
   function formatDate(val) {
     if (!val) return '';
     const [y, m, d] = val.split('-');
     return `${d}/${m}/${y}`;
   }
 
-  // --- Auto-calculate Balance ---
-  function calcBalance() {
-    const freight = parseFloat(document.getElementById('f_freight').value) || 0;
-    const advance = parseFloat(document.getElementById('f_advance').value) || 0;
-    const balance = freight - advance;
-    document.getElementById('f_balance').value = balance !== 0 ? balance.toFixed(2) : '';
-    document.getElementById('p_balance').textContent = balance !== 0 ? balance.toFixed(2) : '';
+  function esc(s) {
+    return (s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
   }
 
-  // --- Live sync form → preview ---
-  Object.keys(fieldMap).forEach(fId => {
-    const input = document.getElementById(fId);
-    const previewEl = document.getElementById(fieldMap[fId]);
-    if (!input || !previewEl) return;
+  // Compress image to max 200x200 JPEG for localStorage
+  function compressImage(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const MAX = 200;
+          let w = img.width, h = img.height;
+          if (w > h) { h = Math.round(h * MAX / w); w = MAX; }
+          else        { w = Math.round(w * MAX / h); h = MAX; }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = () => resolve(null);
+        img.src = e.target.result;
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+  }
 
-    input.addEventListener('input', () => {
-      let val = input.value.trim();
+  // ---- Company Profile ----
 
-      if (fId === 'f_date') {
-        previewEl.textContent = formatDate(val);
-      } else {
-        previewEl.textContent = val;
+  function loadCompanyProfile() {
+    try {
+      const saved = localStorage.getItem(LS_COMPANY);
+      return saved ? JSON.parse(saved) : null;
+    } catch { return null; }
+  }
+
+  function saveCompanyProfile(profile) {
+    try {
+      localStorage.setItem(LS_COMPANY, JSON.stringify(profile));
+    } catch (e) {
+      // If quota exceeded (large logo image), save without the image
+      if (e.name === 'QuotaExceededError') {
+        const slim = { ...profile, logoImage: null };
+        localStorage.setItem(LS_COMPANY, JSON.stringify(slim));
+        alert('Logo image could not be saved (storage full). Other details were saved.');
       }
+    }
+  }
 
-      if (fId === 'f_freight' || fId === 'f_advance') {
-        calcBalance();
+  function applyCompanyProfile(p) {
+    // Header
+    document.getElementById('header_company_name').textContent = p.name;
+
+    // Memo phones
+    document.getElementById('p_phone1').textContent = p.phone1;
+    document.getElementById('p_phone2').textContent = p.phone2 || '';
+
+    // Memo brand
+    document.getElementById('p_company_name').textContent = p.name.toUpperCase();
+    applyLogoToMemo(p);
+
+    // Tagline
+    document.getElementById('p_tagline').textContent = (p.tagline || '').toUpperCase();
+
+    // Address
+    document.getElementById('p_address').innerHTML =
+      esc(p.address) + (p.email ? `<br>Email : ${esc(p.email)}` : '');
+
+    // Bank details
+    document.getElementById('p_pan').textContent    = p.pan    || '';
+    document.getElementById('p_bank').textContent   = p.bank   || '';
+    document.getElementById('p_branch').textContent = p.branch || '';
+    document.getElementById('p_acno').textContent   = p.acNo   || '';
+    document.getElementById('p_ifsc').textContent   = p.ifsc   || '';
+
+    // Signature
+    document.getElementById('p_sign_for').textContent = `For ${p.name.toUpperCase()}`;
+  }
+
+  function applyLogoToMemo(p) {
+    const container = document.getElementById('p_logo_container');
+    if (!container) return;
+
+    if (p.logoImage) {
+      container.innerHTML = `<img src="${p.logoImage}" alt="${esc(p.logoText || '')}">`;
+    } else {
+      const initials = esc(p.logoText || getInitials(p.name) || '?');
+      // Adjust font size based on length
+      const fs = initials.length <= 2 ? 14 : 11;
+      container.innerHTML = `
+        <svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="18" cy="18" r="17" stroke="white" stroke-width="1.5" fill="none"/>
+          <text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle"
+            font-family="serif" font-weight="bold" font-size="${fs}" fill="white">${initials}</text>
+          <line x1="4" y1="22" x2="32" y2="22" stroke="white" stroke-width="1.2"/>
+          <line x1="4" y1="25" x2="32" y2="25" stroke="white" stroke-width="0.7"/>
+        </svg>`;
+    }
+  }
+
+  // ---- Modal ----
+
+  function openModal() {
+    const modal = document.getElementById('company-modal');
+    modal.classList.add('active');
+    showModalStep('choose');
+  }
+
+  function closeModal() {
+    document.getElementById('company-modal').classList.remove('active');
+  }
+
+  function showModalStep(step) {
+    document.getElementById('modal-step-choose').style.display = step === 'choose' ? '' : 'none';
+    document.getElementById('modal-step-form').style.display   = step === 'form'   ? '' : 'none';
+
+    if (step === 'form') {
+      setTimeout(() => {
+        const firstInput = document.getElementById('cs_name');
+        if (firstInput) firstInput.focus();
+      }, 80);
+    }
+  }
+
+  function prefillCompanyForm(p) {
+    const $ = id => document.getElementById(id);
+
+    $('cs_name').value    = p.name    || '';
+    $('cs_tagline').value = p.tagline || '';
+    $('cs_address').value = p.address || '';
+    $('cs_email').value   = p.email   || '';
+    $('cs_phone1').value  = p.phone1  || '';
+    $('cs_phone2').value  = p.phone2  || '';
+    $('cs_pan').value     = (p.pan    || '').toUpperCase();
+    $('cs_bank').value    = p.bank    || '';
+    $('cs_branch').value  = p.branch  || '';
+    $('cs_ac').value      = p.acNo    || '';
+    $('cs_ifsc').value    = (p.ifsc   || '').toUpperCase();
+    const logoEl = $('cs_logo_text');
+    logoEl.value = p.logoText || getInitials(p.name) || '';
+    // Mark as auto-filled so typing a new company name updates it
+    logoEl.dataset.autoFilled = 'true';
+
+    // Logo image
+    tempLogoImage = p.logoImage !== undefined ? p.logoImage : null;
+    renderLogoPreview(p.logoImage || null);
+  }
+
+  function renderLogoPreview(imageDataUrl) {
+    const placeholder = document.getElementById('logo-upload-placeholder');
+    const previewWrap = document.getElementById('logo-preview-wrap');
+    const previewImg  = document.getElementById('cs_logo_preview');
+
+    if (imageDataUrl) {
+      previewImg.src = imageDataUrl;
+      placeholder.style.display = 'none';
+      previewWrap.style.display = '';
+    } else {
+      previewImg.src = '';
+      placeholder.style.display = '';
+      previewWrap.style.display = 'none';
+    }
+  }
+
+  function readCompanyForm() {
+    const v    = id => document.getElementById(id).value.trim();
+    const base = DEFAULT_COMPANY;
+
+    const name = v('cs_name') || base.name;
+
+    // If tempLogoImage is undefined (file input untouched), keep existing profile value
+    const existingProfile = loadCompanyProfile() || base;
+    const logoImage = tempLogoImage !== undefined ? tempLogoImage : existingProfile.logoImage;
+
+    const rawLogoText = v('cs_logo_text').toUpperCase();
+
+    return {
+      name,
+      tagline:   v('cs_tagline') || base.tagline,
+      address:   v('cs_address') || base.address,
+      email:     v('cs_email')   || base.email,
+      phone1:    v('cs_phone1')  || base.phone1,
+      phone2:    v('cs_phone2')  || base.phone2,
+      pan:       v('cs_pan').toUpperCase()  || base.pan,
+      bank:      v('cs_bank')    || base.bank,
+      branch:    v('cs_branch')  || base.branch,
+      acNo:      v('cs_ac')      || base.acNo,
+      ifsc:      v('cs_ifsc').toUpperCase() || base.ifsc,
+      logoText:  rawLogoText || getInitials(name),
+      logoImage,
+    };
+  }
+
+  function initModalEvents() {
+    // Auto-fill logo initials from company name
+    document.getElementById('cs_name').addEventListener('input', () => {
+      const logoInput = document.getElementById('cs_logo_text');
+      if (!logoInput.value || logoInput.dataset.autoFilled === 'true') {
+        logoInput.value = getInitials(document.getElementById('cs_name').value);
+        logoInput.dataset.autoFilled = 'true';
       }
     });
-  });
 
-  // --- Download as JPEG ---
-  document.getElementById('btn-jpeg').addEventListener('click', async () => {
-    const btn = document.getElementById('btn-jpeg');
-    btn.classList.add('loading');
-    btn.textContent = 'Generating…';
+    document.getElementById('cs_logo_text').addEventListener('input', () => {
+      document.getElementById('cs_logo_text').dataset.autoFilled = 'false';
+    });
 
-    try {
-      const canvas = await html2canvas(document.getElementById('memo-preview'), {
-        scale: 2.5,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        logging: false,
-      });
-
-      const link = document.createElement('a');
-      const ms = document.getElementById('f_ms').value.trim() || 'memo';
-      const date = document.getElementById('f_date').value || 'date';
-      link.download = `AKTrans_Memo_${ms}_${date}.jpg`;
-      link.href = canvas.toDataURL('image/jpeg', 0.95);
-      link.click();
-    } catch (err) {
-      alert('Error generating image. Please try again.');
-      console.error(err);
-    }
-
-    btn.classList.remove('loading');
-    btn.innerHTML = `<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> Download JPEG`;
-  });
-
-  // --- Download as PDF ---
-  document.getElementById('btn-pdf').addEventListener('click', async () => {
-    const btn = document.getElementById('btn-pdf');
-    btn.classList.add('loading');
-    btn.textContent = 'Generating…';
-
-    try {
-      const { jsPDF } = window.jspdf;
-      const memo = document.getElementById('memo-preview');
-      
-      const canvas = await html2canvas(memo, {
-        scale: 2.5,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        logging: false,
-      });
-
-      const imgData = canvas.toDataURL('image/jpeg', 0.95);
-      
-      // A4 size: 210mm x 297mm
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4',
-      });
-
-      const pageW = pdf.internal.pageSize.getWidth();
-      const pageH = pdf.internal.pageSize.getHeight();
-
-      const imgW = canvas.width;
-      const imgH = canvas.height;
-      const ratio = imgW / imgH;
-
-      let finalW = pageW - 20; // 10mm margin each side
-      let finalH = finalW / ratio;
-
-      if (finalH > pageH - 20) {
-        finalH = pageH - 20;
-        finalW = finalH * ratio;
+    // Logo file upload
+    document.getElementById('cs_logo_image').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const compressed = await compressImage(file);
+      if (compressed) {
+        tempLogoImage = compressed;
+        renderLogoPreview(compressed);
       }
+      // Reset file input so same file can be re-selected
+      e.target.value = '';
+    });
 
-      const x = (pageW - finalW) / 2;
-      const y = 10;
+    document.getElementById('btn-remove-logo').addEventListener('click', (e) => {
+      e.stopPropagation();
+      tempLogoImage = null;
+      renderLogoPreview(null);
+    });
 
-      pdf.addImage(imgData, 'JPEG', x, y, finalW, finalH);
+    // Step navigation
+    document.getElementById('btn-use-default').addEventListener('click', () => {
+      saveCompanyProfile(DEFAULT_COMPANY);
+      applyCompanyProfile(DEFAULT_COMPANY);
+      closeModal();
+    });
 
-      const ms = document.getElementById('f_ms').value.trim() || 'memo';
-      const date = document.getElementById('f_date').value || 'date';
-      pdf.save(`AKTrans_Memo_${ms}_${date}.pdf`);
+    document.getElementById('btn-setup-company').addEventListener('click', () => {
+      const current = loadCompanyProfile() || DEFAULT_COMPANY;
+      prefillCompanyForm(current);
+      showModalStep('form');
+    });
 
-    } catch (err) {
-      alert('Error generating PDF. Please try again.');
-      console.error(err);
+    document.getElementById('btn-form-back').addEventListener('click', () => {
+      showModalStep('choose');
+    });
+
+    document.getElementById('btn-cs-save').addEventListener('click', () => {
+      const profile = readCompanyForm();
+      saveCompanyProfile(profile);
+      applyCompanyProfile(profile);
+      closeModal();
+    });
+
+    // Header edit button
+    document.getElementById('btn-edit-company').addEventListener('click', () => {
+      const current = loadCompanyProfile() || DEFAULT_COMPANY;
+      prefillCompanyForm(current);
+      openModal();
+      showModalStep('form');
+    });
+  }
+
+  // ---- Memo Form Persistence ----
+
+  const FORM_FIELDS = [
+    'f_date','f_ms','f_att','f_vehicle','f_dest',
+    'f_from','f_to','f_weight','f_rate',
+    'f_freight','f_advance','f_balance','f_payable','f_extra',
+  ];
+
+  function saveMemoFormData() {
+    const data = {};
+    FORM_FIELDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) data[id] = el.value;
+    });
+    try { localStorage.setItem(LS_FORM, JSON.stringify(data)); } catch {}
+  }
+
+  function loadMemoFormData() {
+    try {
+      const saved = localStorage.getItem(LS_FORM);
+      return saved ? JSON.parse(saved) : null;
+    } catch { return null; }
+  }
+
+  function applyMemoFormData(data) {
+    FORM_FIELDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el && data[id] !== undefined) el.value = data[id];
+    });
+  }
+
+  // ---- Form → Preview Sync ----
+
+  const fieldMap = {
+    f_date: 'p_date',    f_ms: 'p_ms',       f_att: 'p_att',
+    f_vehicle: 'p_vehicle', f_dest: 'p_dest',
+    f_from: 'p_from',   f_to: 'p_to',
+    f_weight: 'p_weight', f_rate: 'p_rate',
+    f_freight: 'p_freight', f_advance: 'p_advance',
+    f_balance: 'p_balance', f_payable: 'p_payable',
+    f_extra: 'p_extra',
+  };
+
+  function syncField(fId) {
+    const input   = document.getElementById(fId);
+    const preview = document.getElementById(fieldMap[fId]);
+    if (!input || !preview) return;
+    preview.textContent = fId === 'f_date' ? formatDate(input.value) : input.value.trim();
+  }
+
+  function syncAllFields() {
+    Object.keys(fieldMap).forEach(syncField);
+  }
+
+  function initFormSync() {
+    Object.keys(fieldMap).forEach(fId => {
+      const input = document.getElementById(fId);
+      if (!input) return;
+      input.addEventListener('input', () => {
+        syncField(fId);
+        saveMemoFormData();
+      });
+    });
+  }
+
+  function setDefaultDate() {
+    const today = new Date();
+    const yyyy  = today.getFullYear();
+    const mm    = String(today.getMonth() + 1).padStart(2, '0');
+    const dd    = String(today.getDate()).padStart(2, '0');
+    const el    = document.getElementById('f_date');
+    if (el && !el.value) el.value = `${yyyy}-${mm}-${dd}`;
+  }
+
+  // ---- Download / Capture ----
+
+  // Forces memo to render at A4 width for consistent download output
+  async function captureMemo() {
+    const memo = document.getElementById('memo-preview');
+
+    // Save existing inline styles
+    const prevWidth     = memo.style.width;
+    const prevMaxWidth  = memo.style.maxWidth;
+    const prevMinHeight = memo.style.minHeight;
+    const prevBoxShadow = memo.style.boxShadow;
+
+    // Force A4 proportions: ~210mm × 297mm at 96dpi → 794 × 1123px
+    memo.style.width     = '794px';
+    memo.style.maxWidth  = '794px';
+    memo.style.minHeight = '1122px';
+    memo.style.boxShadow = 'none';
+
+    // Two frames for reflow
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+    try {
+      return await html2canvas(memo, {
+        scale: 2.5,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+      });
+    } finally {
+      memo.style.width     = prevWidth;
+      memo.style.maxWidth  = prevMaxWidth;
+      memo.style.minHeight = prevMinHeight;
+      memo.style.boxShadow = prevBoxShadow;
+    }
+  }
+
+  function getFileBaseName() {
+    const p       = loadCompanyProfile() || DEFAULT_COMPANY;
+    const company = p.name.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+    const ms      = document.getElementById('f_ms').value.trim().replace(/[^a-zA-Z0-9]+/g, '_') || 'memo';
+    const date    = document.getElementById('f_date').value || 'date';
+    return `${company}_Memo_${ms}_${date}`;
+  }
+
+  function initDownloadButtons() {
+    const PDF_ICON  = `<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg> Download PDF`;
+    const JPEG_ICON = `<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> Download JPEG`;
+
+    document.getElementById('btn-jpeg').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-jpeg');
+      btn.classList.add('loading');
+      btn.textContent = 'Generating…';
+      try {
+        const canvas = await captureMemo();
+        const link   = document.createElement('a');
+        link.download = getFileBaseName() + '.jpg';
+        link.href = canvas.toDataURL('image/jpeg', 0.95);
+        link.click();
+      } catch (err) {
+        alert('Error generating image. Please try again.');
+        console.error(err);
+      }
+      btn.classList.remove('loading');
+      btn.innerHTML = JPEG_ICON;
+    });
+
+    document.getElementById('btn-pdf').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-pdf');
+      btn.classList.add('loading');
+      btn.textContent = 'Generating…';
+      try {
+        const { jsPDF } = window.jspdf;
+        const canvas    = await captureMemo();
+        const imgData   = canvas.toDataURL('image/jpeg', 0.95);
+
+        const pdf    = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageW  = pdf.internal.pageSize.getWidth();   // 210mm
+        const pageH  = pdf.internal.pageSize.getHeight();  // 297mm
+        const margin = 8;
+
+        const imgW = canvas.width;
+        const imgH = canvas.height;
+
+        let finalW = pageW - margin * 2;
+        let finalH = (finalW * imgH) / imgW;
+
+        if (finalH > pageH - margin * 2) {
+          finalH = pageH - margin * 2;
+          finalW = (finalH * imgW) / imgH;
+        }
+
+        const x = (pageW - finalW) / 2;
+        pdf.addImage(imgData, 'JPEG', x, margin, finalW, finalH);
+        pdf.save(getFileBaseName() + '.pdf');
+      } catch (err) {
+        alert('Error generating PDF. Please try again.');
+        console.error(err);
+      }
+      btn.classList.remove('loading');
+      btn.innerHTML = PDF_ICON;
+    });
+  }
+
+  // ---- Init ----
+
+  function init() {
+    initModalEvents();
+    initFormSync();
+    initDownloadButtons();
+
+    // Apply saved company or show setup modal
+    const savedCompany = loadCompanyProfile();
+    if (savedCompany) {
+      applyCompanyProfile(savedCompany);
+    } else {
+      openModal();
     }
 
-    btn.classList.remove('loading');
-    btn.innerHTML = `<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg> Download PDF`;
-  });
+    // Restore saved memo form data
+    const savedForm = loadMemoFormData();
+    if (savedForm) {
+      applyMemoFormData(savedForm);
+    }
+
+    // Set today's date only if nothing was restored
+    setDefaultDate();
+
+    // Sync all fields to preview
+    syncAllFields();
+  }
+
+  init();
 
 });

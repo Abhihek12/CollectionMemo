@@ -3,24 +3,166 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>A. K. Trans — Collection Memo</title>
+  <title>Collection Memo Generator</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-
-  <!-- CDN Libraries -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
 
+<!-- ===== COMPANY SETUP MODAL ===== -->
+<div id="company-modal" class="modal-overlay" role="dialog" aria-modal="true">
+  <div class="modal-card">
+
+    <div class="modal-hero">
+      <div class="modal-hero-icon">📋</div>
+      <h2>Collection Memo Generator</h2>
+      <p>Create professional collection memos for your transport business</p>
+    </div>
+
+    <!-- Step 1: Choose -->
+    <div id="modal-step-choose" class="modal-step">
+      <p class="modal-step-label">How would you like to proceed?</p>
+      <div class="modal-choices">
+        <button class="modal-choice-btn" id="btn-use-default">
+          <span class="choice-icon">⚡</span>
+          <div class="choice-text">
+            <strong>Continue with Default</strong>
+            <small>Use A. K. Trans details (pre-filled)</small>
+          </div>
+          <span class="choice-arrow">→</span>
+        </button>
+        <button class="modal-choice-btn modal-choice-accent" id="btn-setup-company">
+          <span class="choice-icon">🏢</span>
+          <div class="choice-text">
+            <strong>Set Up My Company</strong>
+            <small>Enter your own company details</small>
+          </div>
+          <span class="choice-arrow">→</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Step 2: Company Form -->
+    <div id="modal-step-form" class="modal-step" style="display:none">
+      <div class="modal-form-header">
+        <button id="btn-form-back" class="btn-back">← Back</button>
+        <p class="modal-step-label">Your Company Details</p>
+      </div>
+
+      <div class="cs-form">
+
+        <div class="cs-group">
+          <label for="cs_name">Company Name *</label>
+          <input id="cs_name" type="text" placeholder="e.g. My Transports Pvt. Ltd.">
+        </div>
+
+        <div class="cs-row">
+          <div class="cs-group">
+            <label for="cs_logo_text">Logo Initials (2–3 letters)</label>
+            <input id="cs_logo_text" type="text" placeholder="e.g. AKT" maxlength="3" style="text-transform:uppercase">
+            <small class="cs-field-hint">Shown in logo circle if no image uploaded</small>
+          </div>
+          <div class="cs-group">
+            <label>Company Logo (optional)</label>
+            <div class="logo-upload-box" id="logo-upload-box">
+              <input type="file" id="cs_logo_image" accept="image/*" class="logo-file-input">
+              <div class="logo-upload-placeholder" id="logo-upload-placeholder">
+                <span class="upload-icon">📤</span>
+                <span>Upload Logo</span>
+                <small>PNG or JPG</small>
+              </div>
+              <div class="logo-preview-wrap" id="logo-preview-wrap" style="display:none">
+                <img id="cs_logo_preview" src="" alt="Logo preview">
+                <button type="button" id="btn-remove-logo">✕ Remove</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cs-group">
+          <label for="cs_tagline">Tagline / Business Type</label>
+          <input id="cs_tagline" type="text" placeholder="e.g. Fleet Owners & Transport Contractor">
+        </div>
+
+        <div class="cs-group">
+          <label for="cs_address">Address</label>
+          <textarea id="cs_address" rows="2" placeholder="Full office address"></textarea>
+        </div>
+
+        <div class="cs-group">
+          <label for="cs_email">Email</label>
+          <input id="cs_email" type="email" placeholder="company@email.com">
+        </div>
+
+        <div class="cs-row">
+          <div class="cs-group">
+            <label for="cs_phone1">Phone 1 *</label>
+            <input id="cs_phone1" type="tel" placeholder="Mobile number" maxlength="12">
+          </div>
+          <div class="cs-group">
+            <label for="cs_phone2">Phone 2</label>
+            <input id="cs_phone2" type="tel" placeholder="Mobile number" maxlength="12">
+          </div>
+        </div>
+
+        <div class="cs-divider"><span>Bank Details</span></div>
+
+        <div class="cs-row">
+          <div class="cs-group">
+            <label for="cs_pan">PAN No.</label>
+            <input id="cs_pan" type="text" placeholder="ABCDE1234F" maxlength="10" style="text-transform:uppercase">
+          </div>
+          <div class="cs-group">
+            <label for="cs_bank">Bank</label>
+            <input id="cs_bank" type="text" placeholder="Bank name">
+          </div>
+        </div>
+
+        <div class="cs-row">
+          <div class="cs-group">
+            <label for="cs_branch">Branch</label>
+            <input id="cs_branch" type="text" placeholder="Branch name">
+          </div>
+          <div class="cs-group">
+            <label for="cs_ac">A/C No.</label>
+            <input id="cs_ac" type="text" placeholder="Account number">
+          </div>
+        </div>
+
+        <div class="cs-group">
+          <label for="cs_ifsc">IFSC Code</label>
+          <input id="cs_ifsc" type="text" placeholder="e.g. SBIN0001234" maxlength="11" style="text-transform:uppercase">
+        </div>
+
+        <p class="cs-hint">* Leave a field blank to keep the existing default value</p>
+
+        <div class="cs-actions">
+          <button id="btn-cs-save" class="cs-btn-save">Save &amp; Open Memo →</button>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
 <!-- ===== APP HEADER ===== -->
 <header class="app-header">
-  <div>
-    <h1>A. K. Trans — Collection Memo</h1>
-    <p>Fleet Owners &amp; Transport Contractor · Navi Mumbai</p>
+  <div class="header-info">
+    <h1 id="header_company_name">A. K. Trans</h1>
+    <p>Collection Memo Generator</p>
   </div>
+  <button class="btn-edit-company" id="btn-edit-company" title="Edit company details">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+      <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+    </svg>
+    Edit Company
+  </button>
   <span class="header-badge">Digital Memo</span>
 </header>
 
@@ -36,7 +178,6 @@
 
     <div class="form-body">
 
-      <!-- Date + M/s -->
       <div class="form-row">
         <div class="form-group">
           <label for="f_date">Date</label>
@@ -48,7 +189,6 @@
         </div>
       </div>
 
-      <!-- Att Mr -->
       <div class="form-group">
         <label for="f_att">Att. Mr. (Contact Person)</label>
         <input type="text" id="f_att" placeholder="Contact person name">
@@ -57,19 +197,16 @@
       <hr class="form-divider">
       <span class="section-label">Shipment Details</span>
 
-      <!-- Vehicle No -->
       <div class="form-group">
         <label for="f_vehicle">Vehicle No.</label>
         <input type="text" id="f_vehicle" placeholder="e.g. MH04 AB 1234">
       </div>
 
-      <!-- Destination -->
       <div class="form-group">
         <label for="f_dest">Goods to be Despatched To</label>
         <input type="text" id="f_dest" placeholder="Destination / consignee">
       </div>
 
-      <!-- From / To -->
       <div class="form-row">
         <div class="form-group">
           <label for="f_from">From</label>
@@ -81,7 +218,6 @@
         </div>
       </div>
 
-      <!-- Weight / Rate -->
       <div class="form-row">
         <div class="form-group">
           <label for="f_weight">Weight</label>
@@ -96,7 +232,6 @@
       <hr class="form-divider">
       <span class="section-label">Payment</span>
 
-      <!-- Freight / Advance -->
       <div class="form-row">
         <div class="form-group">
           <label for="f_freight">Freight (₹)</label>
@@ -108,11 +243,10 @@
         </div>
       </div>
 
-      <!-- Balance / Payable At -->
       <div class="form-row">
         <div class="form-group">
-          <label for="f_balance">Balance (₹) — Auto</label>
-          <input type="text" id="f_balance" placeholder="Auto-calculated" readonly>
+          <label for="f_balance">Balance (₹)</label>
+          <input type="text" id="f_balance" placeholder="Enter balance amount">
         </div>
         <div class="form-group">
           <label for="f_payable">Payable At</label>
@@ -120,7 +254,6 @@
         </div>
       </div>
 
-      <!-- Extra height & length -->
       <div class="form-group">
         <label for="f_extra">Extra Height &amp; Length (if any)</label>
         <input type="text" id="f_extra" placeholder="Mention if applicable">
@@ -143,13 +276,13 @@
       <div class="memo-top">
         <div class="memo-title">COLLECTION MEMO</div>
         <div class="memo-contact">
-          Mob : 9819162856<br>9082024378
+          Mob : <span id="p_phone1">9819162856</span><br>
+          <span id="p_phone2">9082024378</span>
         </div>
       </div>
 
       <div class="memo-brand">
-        <!-- SVG Logo (stylized AKT in circle) -->
-        <div class="memo-logo">
+        <div class="memo-logo" id="p_logo_container">
           <svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
             <circle cx="18" cy="18" r="17" stroke="white" stroke-width="1.5" fill="none"/>
             <text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle"
@@ -158,19 +291,18 @@
             <line x1="4" y1="25" x2="32" y2="25" stroke="white" stroke-width="0.7"/>
           </svg>
         </div>
-        <div class="memo-company-name">A. K. TRANS</div>
+        <div class="memo-company-name" id="p_company_name">A. K. TRANS</div>
       </div>
 
-      <div class="memo-tagline">FLEET OWNERS &amp; TRANSPORT CONTRACTOR</div>
+      <div class="memo-tagline" id="p_tagline">FLEET OWNERS &amp; TRANSPORT CONTRACTOR</div>
 
-      <div class="memo-address">
+      <div class="memo-address" id="p_address">
         B-316, Regency Park, Plot No. 2, Sector 5, Kharghar Navi Mumbai - 410210.<br>
         Email : asvs1212@gmail.com
       </div>
 
       <div class="memo-fields">
 
-        <!-- To + Date -->
         <div class="memo-two-col">
           <div class="memo-field-row">
             <span class="label">To,</span>
@@ -181,13 +313,11 @@
           </div>
         </div>
 
-        <!-- M/s -->
         <div class="memo-field-row">
           <span class="label">M/s.</span>
           <span class="memo-field-line" id="p_ms"></span>
         </div>
 
-        <!-- Att Mr -->
         <div class="memo-field-row">
           <span class="label">Att. Mr.</span>
           <span class="memo-field-line" id="p_att"></span>
@@ -197,19 +327,16 @@
 
         <p class="memo-para">As per our Telephonic talk we hereby sending our</p>
 
-        <!-- Vehicle -->
         <div class="memo-field-row">
           <span class="label">Vehicle No.</span>
           <span class="memo-field-line" id="p_vehicle"></span>
         </div>
 
-        <!-- Destination -->
         <div class="memo-field-row">
           <span class="label">for the collection of your goods to be despatched to</span>
           <span class="memo-field-line" id="p_dest"></span>
         </div>
 
-        <!-- From / To -->
         <div class="memo-two-col">
           <div class="memo-field-row">
             <span class="label">From</span>
@@ -221,7 +348,6 @@
           </div>
         </div>
 
-        <!-- Weight / Rate -->
         <div class="memo-two-col">
           <div class="memo-field-row">
             <span class="label">Weight</span>
@@ -233,7 +359,6 @@
           </div>
         </div>
 
-        <!-- Freight / Advance -->
         <div class="memo-two-col">
           <div class="memo-field-row">
             <span class="label">Freight</span>
@@ -245,7 +370,6 @@
           </div>
         </div>
 
-        <!-- Balance / Payable At -->
         <div class="memo-two-col">
           <div class="memo-field-row">
             <span class="label">Balance</span>
@@ -257,7 +381,6 @@
           </div>
         </div>
 
-        <!-- Extra -->
         <div class="memo-field-row">
           <span class="label">Extra height &amp; length if any</span>
           <span class="memo-field-line" id="p_extra"></span>
@@ -265,7 +388,6 @@
 
       </div><!-- /memo-fields -->
 
-      <!-- Notice -->
       <p class="memo-notice">
         Please load it and handover the relevant document of the same and oblige.<br>
         <strong>Note :</strong> In case the vehicle does not get loaded on the same day the detention will be charged
@@ -274,18 +396,17 @@
 
       <p class="memo-notice"><strong>Thanking you,</strong></p>
 
-      <!-- Footer -->
       <div class="memo-footer-grid">
         <div class="memo-bank-info">
-          <strong>PAN NO.: BKKPS8139R</strong><br>
-          <strong>BANK &nbsp;&nbsp; :</strong> Punjab &amp; Sind Bank<br>
-          <strong>BRANCH :</strong> Masjid Bunder<br>
-          <strong>A/C. NO. :</strong> 04741100010232<br>
-          <strong>IFSC &nbsp;&nbsp;&nbsp; :</strong> PSIB0000474
+          <strong>PAN NO.: <span id="p_pan">BKKPS8139R</span></strong><br>
+          <strong>BANK &nbsp;&nbsp; :</strong> <span id="p_bank">Punjab &amp; Sind Bank</span><br>
+          <strong>BRANCH :</strong> <span id="p_branch">Masjid Bunder</span><br>
+          <strong>A/C. NO. :</strong> <span id="p_acno">04741100010232</span><br>
+          <strong>IFSC &nbsp;&nbsp;&nbsp; :</strong> <span id="p_ifsc">PSIB0000474</span>
         </div>
         <div class="memo-sign">
           Yours faithfully,
-          <div class="memo-sign-for">For A. K. TRANS</div>
+          <div class="memo-sign-for" id="p_sign_for">For A. K. TRANS</div>
         </div>
       </div>
 
