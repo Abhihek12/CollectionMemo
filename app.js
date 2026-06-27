@@ -391,10 +391,79 @@ document.addEventListener('DOMContentLoaded', () => {
     const prevMinHeight = memo.style.minHeight;
     const prevBoxShadow = memo.style.boxShadow;
 
-    // Force A4 proportions: ~210mm × 297mm at 96dpi → 794 × 1123px
+    // Override all responsive/mobile CSS so the captured output always
+    // matches the desktop template design regardless of viewport width.
+    const captureStyle = document.createElement('style');
+    captureStyle.id = 'memo-capture-override';
+    captureStyle.textContent = `
+      #memo-preview {
+        padding: 24px 28px !important;
+        border-radius: 4px !important;
+      }
+      #memo-preview .memo-top {
+        flex-direction: row !important;
+        justify-content: flex-end !important;
+        align-items: flex-start !important;
+        margin-bottom: 8px !important;
+        min-height: 32px !important;
+        gap: 0 !important;
+      }
+      #memo-preview .memo-title {
+        position: absolute !important;
+        font-size: 0.9rem !important;
+        text-align: center !important;
+        left: 0 !important; right: 0 !important; top: 0 !important;
+        width: auto !important;
+      }
+      #memo-preview .memo-contact {
+        font-size: 0.7rem !important;
+        text-align: right !important;
+        line-height: 1.5 !important;
+      }
+      #memo-preview .memo-brand {
+        grid-template-columns: 48px 1fr 48px !important;
+        gap: 0 12px !important;
+        margin: 6px 0 8px !important;
+      }
+      #memo-preview .memo-logo { width: 48px !important; height: 48px !important; }
+      #memo-preview .memo-logo svg { width: auto !important; height: auto !important; }
+      #memo-preview .memo-company-name { font-size: 2rem !important; }
+      #memo-preview .memo-tagline { font-size: 0.75rem !important; margin: 4px 0 8px !important; }
+      #memo-preview .memo-address {
+        font-size: 0.68rem !important; padding: 8px 0 !important;
+        margin-bottom: 12px !important; line-height: 1.5 !important;
+      }
+      #memo-preview .memo-field-row {
+        font-size: 0.78rem !important; margin-bottom: 8px !important; gap: 6px !important;
+      }
+      #memo-preview .memo-field-line {
+        font-size: 0.78rem !important; min-height: 16px !important; padding: 0 4px !important;
+      }
+      #memo-preview .memo-two-col {
+        grid-template-columns: 1fr 1fr !important;
+        gap: 0 1rem !important; margin-bottom: 8px !important;
+      }
+      #memo-preview .memo-dear { font-size: 0.78rem !important; margin-bottom: 6px !important; }
+      #memo-preview .memo-para { font-size: 0.78rem !important; margin-bottom: 8px !important; }
+      #memo-preview .memo-notice {
+        font-size: 0.68rem !important; line-height: 1.5 !important; margin-bottom: 8px !important;
+      }
+      #memo-preview .memo-footer-grid {
+        grid-template-columns: 1fr 1fr !important;
+        gap: 0 1rem !important; margin-top: 8px !important;
+      }
+      #memo-preview .memo-bank-info { font-size: 0.68rem !important; line-height: 1.7 !important; }
+      #memo-preview .memo-sign {
+        font-size: 0.75rem !important; padding-top: 8px !important; gap: 30px !important;
+      }
+      #memo-preview .memo-sign-for { font-size: 0.85rem !important; }
+    `;
+    document.head.appendChild(captureStyle);
+
+    // Force A4 width; no minHeight so there is no blank white space at the bottom.
     memo.style.width     = '794px';
     memo.style.maxWidth  = '794px';
-    memo.style.minHeight = '1122px';
+    memo.style.minHeight = 'unset';
     memo.style.boxShadow = 'none';
 
     // Two frames for reflow
@@ -412,6 +481,7 @@ document.addEventListener('DOMContentLoaded', () => {
       memo.style.maxWidth  = prevMaxWidth;
       memo.style.minHeight = prevMinHeight;
       memo.style.boxShadow = prevBoxShadow;
+      document.head.removeChild(captureStyle);
     }
   }
 
